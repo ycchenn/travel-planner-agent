@@ -78,9 +78,13 @@ flowchart TD
 ```
 travel-planner-agent/
 ├── README.md
-├── notebooks/   # Colab 筆記本（.ipynb）
-├── data/        # 東京景點 CSV、匯率表
-└── images/      # 系統截圖與展示圖片
+├── .gitignore         # 排除 .env 與任何含金鑰的檔案
+├── .env.example       # 環境變數範本（不含真實金鑰）
+├── notebooks/         # Colab 筆記本（.ipynb）
+├── data/
+│   ├── tokyo_spots.csv     # 東京景點資料（30 筆）
+│   └── exchange_rates.csv  # 固定匯率表
+└── images/            # 系統截圖與展示圖片
 ```
 
 ### 景點資料欄位
@@ -93,13 +97,15 @@ travel-planner-agent/
 | 門票(円) | 日圓計價，免費為 0 |
 | 營業時間 | 例：09:00–17:00 |
 | 公休日 | 例：週一；無則填「無」 |
-| 建議停留時間 | 以分鐘計 |
+| 建議停留時間(分鐘) | 以分鐘計 |
+
+> 註：目前景點資料為課程用範本，門票與營業時間為概略值，實際出發前請以官方資訊為準。
 
 ## 七、如何執行
 
 1. 開啟 Colab 筆記本：**（Colab 連結待補）**
 2. 在 Colab 左側欄「🔑 Secrets」新增 `GROQ_API_KEY`，並開啟此筆記本的存取權限；
-   程式以 `google.colab.userdata.get("GROQ_API_KEY")` 讀取，**請勿將 API key 直接寫在程式碼中**。
+   程式以 `google.colab.userdata.get("GROQ_API_KEY")` 讀取（本機執行時改讀環境變數 `GROQ_API_KEY`，可參考 `.env.example`），**請勿將 API key 直接寫在程式碼中**。
 3. 依序執行所有儲存格；
 4. 於最後產生的 Gradio 介面輸入目的地、天數、預算與偏好，即可取得行程。
 
@@ -107,7 +113,7 @@ travel-planner-agent/
 
 - [x] 第八週 Tool Use 基礎架構（JSON 請求 → Python 派送器 → 回答）
 - [x] 專案規劃與系統流程設計
-- [ ] 東京景點資料與匯率表整理
+- [x] 東京景點資料與匯率表範本（30 筆，待逐筆核對）
 - [ ] Planning 模組
 - [ ] Tool Use 工具函式（景點查詢、匯率換算、預算加總、交通估算）
 - [ ] Reflection 檢查與自動修改迴圈

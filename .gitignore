@@ -1,0 +1,28 @@
+# ===== API 金鑰與機密（絕對不要上傳）=====
+.env
+.env.*
+!.env.example
+*.key
+*secret*
+*secrets*
+*credential*
+*credentials*
+api_key*.txt
+config.local.*
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ===== Jupyter / Colab =====
+.ipynb_checkpoints/
+
+# ===== Gradio =====
+.gradio/
+flagged/
+
+# ===== 系統檔 =====
+.DS_Store
+Thumbs.db
