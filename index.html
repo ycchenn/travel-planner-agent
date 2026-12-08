@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排好排滿！一個結合 Planning、Tool Use 與 Reflection 的自由行旅遊行程規劃 Agent</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --surface:#f0f2f5; --border:#dde1e7;
+  --text:#1c2430; --muted:#5b6675; --faint:#8a94a3;
+  --accent:#2563eb; --accent-soft:#e6eefc;
+  --ok:#15803d; --ok-soft:#e7f5ec; --bad:#b91c1c; --bad-soft:#fbeaea; --warn:#a16207; --warn-soft:#fbf3dd;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f141b; --panel:#161d27; --surface:#1d2632; --border:#2b3644;
+    --text:#e6ebf2; --muted:#a3adbb; --faint:#748093;
+    --accent:#6ea0ff; --accent-soft:#1c2a44;
+    --ok:#4ade80; --ok-soft:#15291d; --bad:#f87171; --bad-soft:#331a1c; --warn:#facc15; --warn-soft:#2f2a14;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+header{padding:28px 16px 8px;max-width:1180px;margin:0 auto}
+header h1{margin:0;font-size:26px}
+header p{margin:4px 0 0;color:var(--muted)}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pill{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+form label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px;font-weight:600}
+form label:first-child{margin-top:0}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{margin:0;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-weight:500;cursor:pointer}
+.checks input{width:auto;margin:0}
+button.run{margin-top:16px;width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.run:disabled{opacity:.6;cursor:wait}
+.hint{font-size:12px;color:var(--faint);margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:700}
+.stat .v small{font-size:13px;font-weight:500;color:var(--muted)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:8px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--accent);border-color:var(--accent)}
+.pane{display:none}.pane.on{display:block}
+.day{margin-bottom:18px}
+.day h3{margin:0 0 6px;font-size:17px}
+.day h3 span{font-size:13px;color:var(--muted);font-weight:500;margin-left:6px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--surface)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.break td{color:var(--faint);font-style:italic}
+tr.total td{font-weight:700;background:var(--surface)}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--surface);color:var(--muted)}
+.log{font-size:14px}
+.step{border-left:3px solid var(--border);padding:6px 0 6px 12px;margin:0 0 10px}
+.step.plan{border-color:var(--accent)}
+.step.tool{border-color:var(--faint)}
+.step.reflect{border-color:var(--warn)}
+.step.done{border-color:var(--ok)}
+.step .h{font-weight:700}
+.step .h .badge{font-size:11px;padding:1px 6px;border-radius:4px;margin-right:6px;background:var(--surface);color:var(--muted);font-weight:700;letter-spacing:.03em}
+pre{margin:4px 0 0;font:12.5px/1.5 var(--mono);background:var(--surface);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.chk{list-style:none;padding:0;margin:4px 0 0}
+.chk li{padding:2px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.round{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}
+.round h4{margin:0 0 6px}
+.change{padding:6px 10px;border-radius:6px;margin:6px 0;background:var(--bad-soft)}
+.change.add{background:var(--ok-soft)}
+.change.note{background:var(--warn-soft)}
+.empty{color:var(--faint);padding:40px 0;text-align:center}
+footer{max-width:1180px;margin:0 auto;padding:8px 16px 32px;color:var(--faint);font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>排好排滿！</h1>
+  <p>一個結合 Planning、Tool Use 與 Reflection 的自由行旅遊行程規劃 Agent</p>
+  <div class="pills"><span class="pill">Planning</span><span class="pill">Tool Use</span><span class="pill">Reflection</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <form id="f">
+      <label>目的地</label>
+      <select id="dest"><option>東京</option></select>
+      <label>出發日期</label>
+      <input type="date" id="date" value="2027-01-18">
+      <label>天數</label>
+      <select id="days"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      <label>當地預算（新台幣，不含機票住宿）</label>
+      <input type="number" id="budget" value="4000" min="0" step="100">
+      <label>偏好</label>
+      <div class="checks" id="prefs">
+        <label><input type="checkbox" value="文化" checked>文化</label>
+        <label><input type="checkbox" value="購物" checked>購物</label>
+        <label><input type="checkbox" value="自然">自然</label>
+        <label><input type="checkbox" value="景觀" checked>景觀</label>
+        <label><input type="checkbox" value="體驗">體驗</label>
+      </div>
+      <label>步調</label>
+      <select id="pace"><option value="1080">輕鬆（18:00 前結束）</option><option value="1200" selected>一般（20:00 前結束）</option><option value="1320">緊湊（22:00 前結束）</option></select>
+      <button class="run" id="run" type="submit">開始規劃</button>
+      <p class="hint">預設條件刻意從週一出發、預算偏緊，可觀察 Agent 如何反省並修改行程。</p>
+    </form>
+  </section>
+
+  <section>
+    <div class="stats" id="stats" hidden>
+      <div class="stat"><div class="k">預估花費</div><div class="v" id="sCost"></div></div>
+      <div class="stat"><div class="k">預算</div><div class="v" id="sBudget"></div></div>
+      <div class="stat"><div class="k">反省輪數</div><div class="v" id="sRounds"></div></div>
+      <div class="stat"><div class="k">修改次數</div><div class="v" id="sChanges"></div></div>
+    </div>
+    <div class="card">
+      <div class="tabs" id="tabs">
+        <button data-p="trace" class="on">Agent 執行過程</button>
+        <button data-p="itin">每日行程表</button>
+        <button data-p="budgetT">預算表</button>
+        <button data-p="rev">修改紀錄</button>
+      </div>
+      <div class="pane on log" id="trace"><div class="empty">輸入條件後按「開始規劃」</div></div>
+      <div class="pane" id="itin"><div class="empty">尚未產生行程</div></div>
+      <div class="pane" id="budgetT"><div class="empty">尚未產生預算表</div></div>
+      <div class="pane" id="rev"><div class="empty">尚未有修改紀錄</div></div>
+    </div>
+  </section>
+</main>
+
+
+<script>
+// ===== 資料（與 data/tokyo_spots.csv 相同）=====
+const RAW = [
+["淺草寺","淺草","寺廟",0,"06:00-17:00","無",60],
+["東京晴空塔天望甲板","押上","地標",2100,"10:00-21:00","無",90],
+["上野恩賜公園","上野","公園",0,"05:00-23:00","無",60],
+["東京國立博物館","上野","博物館",1000,"09:30-17:00","週一",120],
+["上野動物園","上野","動物園",600,"09:30-17:00","週一",150],
+["阿美橫町","上野","購物",0,"10:00-20:00","無",60],
+["明治神宮","原宿","寺廟",0,"06:00-16:30","無",60],
+["竹下通","原宿","購物",0,"10:00-20:00","無",60],
+["表參道","原宿","購物",0,"11:00-20:00","無",90],
+["澀谷十字路口","澀谷","地標",0,"00:00-24:00","無",20],
+["SHIBUYA SKY","澀谷","展望台",2500,"10:00-22:30","無",60],
+["新宿御苑","新宿","公園",500,"09:00-17:30","週一",90],
+["東京都廳展望室","新宿","展望台",0,"09:30-22:00","不定休",40],
+["歌舞伎町","新宿","夜生活",0,"00:00-24:00","無",60],
+["東京鐵塔","芝公園","地標",1200,"09:00-22:30","無",60],
+["增上寺","芝公園","寺廟",0,"09:00-17:00","無",30],
+["六本木之丘展望台","六本木","展望台",2000,"10:00-22:00","無",60],
+["森美術館","六本木","美術館",2000,"10:00-22:00","無",90],
+["築地場外市場","築地","市場",0,"06:00-14:00","週日",90],
+["銀座","銀座","購物",0,"11:00-20:00","無",120],
+["皇居東御苑","丸之內","公園",0,"09:00-16:30","週一、週五",60],
+["東京車站丸之內站舍","丸之內","地標",0,"00:00-24:00","無",30],
+["秋葉原電器街","秋葉原","購物",0,"10:00-21:00","無",120],
+["teamLab Planets","豐洲","展覽",3800,"09:00-22:00","不定休",120],
+["豐洲市場","豐洲","市場",0,"05:00-15:00","週日",90],
+["台場海濱公園","台場","公園",0,"00:00-24:00","無",60],
+["富士電視台","台場","地標",800,"10:00-18:00","週一",60],
+["池袋太陽城展望台","池袋","展望台",1200,"10:00-22:00","無",60],
+["吉卜力美術館","三鷹","美術館",1000,"10:00-18:00","週二",120],
+["東京迪士尼樂園","舞濱","主題樂園",8400,"09:00-21:00","無",480],
+];
+const RATES = { TWD:1, JPY:0.21, USD:32 };
+const FOOD_JPY = 3500, TRANSIT_JPY = 1200;   // 每日餐飲、交通（地鐵一日券）
+const DAY_START = 9*60, LUNCH_AT = 12*60;
+const WEEK = ["週日","週一","週二","週三","週四","週五","週六"];
+const CAT = { 文化:["寺廟","博物館","美術館"], 購物:["購物","市場"], 自然:["公園","動物園"], 景觀:["展望台","地標"], 體驗:["展覽","主題樂園","夜生活"] };
+const THEME = { 文化:"寺社與博物館", 購物:"購物與市場", 自然:"公園散策", 景觀:"地標與展望", 體驗:"特色體驗" };
+const CLUSTERS = [
+  {name:"淺草・上野", areas:["淺草","押上","上野","秋葉原"]},
+  {name:"原宿・澀谷", areas:["原宿","澀谷"]},
+  {name:"新宿・池袋", areas:["新宿","池袋"]},
+  {name:"銀座・東京站", areas:["丸之內","銀座","築地"]},
+  {name:"東京鐵塔・六本木", areas:["芝公園","六本木"]},
+  {name:"豐洲・台場", areas:["豐洲","台場"]},
+  {name:"三鷹", areas:["三鷹"]},
+  {name:"舞濱", areas:["舞濱"]},
+];
+
+const toMin = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
+const fmt = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const SPOTS = RAW.map(([name,area,type,ticket,hours,closed,stay]) => {
+  const [o,c] = hours.split("-"); return {name,area,type,ticket,hours,closed,stay,open:toMin(o),close:toMin(c)};
+});
+const catOf = t => Object.keys(CAT).find(k => CAT[k].includes(t));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const yen = n => n.toLocaleString()+" 円";
+const twd = n => "NT$ "+Math.round(n).toLocaleString();
+
+// ===== 工具（Tool Use：模型輸出 JSON 請求 → 派送器呼叫函式）=====
+const TOOLS = {
+  search_spots({areas, prefs}) {
+    return SPOTS.filter(s => areas.includes(s.area))
+      .map(s => ({...s, score: prefs.includes(catOf(s.type)) ? 2 : 0.5}));
+  },
+  get_spot_info({names}) {
+    return names.map(n => { const s = SPOTS.find(x => x.name===n); return {名稱:s.name, 門票:s.ticket, 營業時間:s.hours, 公休日:s.closed, 建議停留:s.stay}; });
+  },
+  estimate_travel({from, to}) { return !from ? 30 : (from===to ? 30 : 60); },
+  convert_currency({amount, from, to}) { return Math.round(amount * RATES[from] / RATES[to]); },
+  sum_budget({items}) { return items.reduce((a,b) => a+b, 0); },
+};
+function dispatch(trace, req, summarize) {
+  const result = TOOLS[req.tool](req.args);
+  trace.push({kind:"tool", title:req.tool, req, res: summarize ? summarize(result) : result});
+  return result;
+}
+
+// ===== 排程（依交通規則與停留時間推算每站時間）=====
+function schedule(day, date) {
+  const wd = WEEK[date.getDay()];
+  let t = DAY_START, prev = null, lunch = false;
+  const rows = [], issues = [];
+  for (const s of day.spots) {
+    const travel = TOOLS.estimate_travel({from: prev && prev.area, to: s.area});
+    t += travel;
+    if (!lunch && t >= LUNCH_AT) { rows.push({lunch:true, start:t, end:t+60}); t += 60; lunch = true; }
+    let start = Math.max(t, s.open);
+    const end = start + s.stay;
+    rows.push({spot:s, start, end, travel, wait:start-t});
+    if (s.closed.includes(wd)) issues.push({type:"closed", spot:s, msg:`${s.name} ${wd}公休`});
+    else if (end > s.close) issues.push({type:"hours", spot:s, msg:`${s.name} 預計 ${fmt(end)} 離開，晚於關門時間 ${fmt(s.close)}`});
+    if (s.closed === "不定休") issues.push({type:"irregular", spot:s, msg:`${s.name} 為不定休，出發前需再確認`});
+    t = end; prev = s;
+  }
+  if (!lunch && rows.length) { rows.push({lunch:true, start:t, end:t+60}); t += 60; }
+  return {rows, endTime:t, weekday:wd, issues};
+}
+
+function dayCost(day) {
+  const tickets = day.spots.reduce((a,s) => a+s.ticket, 0);
+  return {tickets, food:FOOD_JPY, transit:TRANSIT_JPY, total:tickets+FOOD_JPY+TRANSIT_JPY};
+}
+
+// ===== Agent 主流程 =====
+function runAgent(input) {
+  const trace = [], revisions = [];
+  const dates = Array.from({length:input.days}, (_,i) => { const d = new Date(input.date+"T00:00:00"); d.setDate(d.getDate()+i); return d; });
+
+  // --- 1. Planning ---
+  const scored = CLUSTERS.map(c => {
+    const spots = TOOLS.search_spots({areas:c.areas, prefs:input.prefs});
+    const top = spots.map(s => s.score).sort((a,b) => b-a).slice(0,5);
+    return {...c, score: top.reduce((a,b) => a+b, 0)};
+  }).sort((a,b) => b.score-a.score);
+  const chosen = scored.slice(0, input.days);
+  trace.push({kind:"plan", title:"Planning：拆分每日區域與主題",
+    text:`依偏好「${input.prefs.join("、")||"無"}」為各區域評分，選出分數最高的 ${input.days} 個區域，每天一區，降低跨區移動。`,
+    res: chosen.map((c,i) => `Day ${i+1}（${fmt2(dates[i])}）→ ${c.name}（分數 ${c.score}）`).join("\n")});
+
+  const pools = {};
+  const days = chosen.map((c,i) => {
+    const found = dispatch(trace, {tool:"search_spots", args:{areas:c.areas, prefs:input.prefs}},
+      r => `找到 ${r.length} 個景點：${r.map(s=>s.name).join("、")}`);
+    const ranked = found.sort((a,b) => b.score-a.score || b.ticket-a.ticket);
+    const picked = ranked.slice(0, 5);   // 初稿：盡量多排，交給 Reflection 修正
+    pools[i] = ranked.slice(5);
+    const counts = {};
+    picked.forEach(s => { const k = catOf(s.type); if (input.prefs.includes(k)) counts[k] = (counts[k]||0)+1; });
+    const topCat = Object.keys(counts).sort((a,b) => counts[b]-counts[a])[0];
+    return {cluster:c.name, theme: topCat ? THEME[topCat] : "城市漫遊", spots: picked.sort((a,b) => a.close-b.close || a.area.localeCompare(b.area))};
+  });
+  days.forEach((d,i) => dispatch(trace, {tool:"get_spot_info", args:{names:d.spots.map(s=>s.name)}},
+    r => r.map(x => `${x.名稱}｜${x.門票}円｜${x.營業時間}｜公休:${x.公休日}`).join("\n")));
+  trace.push({kind:"plan", title:"產生初步行程", text:"初稿依偏好分數盡量多排景點，接著交由 Reflection 檢查。",
+    res: days.map((d,i) => `Day ${i+1} ${d.cluster}（${d.theme}）：${d.spots.map(s=>s.name).join(" → ")}`).join("\n")});
+
+  // --- 2. Tool Use + 3. Reflection 迴圈 ---
+  let round = 0, final;
+  while (true) {
+    round++;
+    const sch = days.map((d,i) => schedule(d, dates[i]));
+    days.forEach((d,i) => dispatch(trace, {tool:"estimate_travel", args:{day:i+1, legs:d.spots.length, rule:"同區 30 分、跨區 60 分"}},
+      () => `Day ${i+1} 交通共 ${sch[i].rows.reduce((a,r)=>a+(r.travel||0),0)} 分鐘，預計 ${fmt(sch[i].endTime)} 結束`));
+    const costs = days.map(dayCost);
+    const totalJPY = dispatch(trace, {tool:"sum_budget", args:{items:costs.map(c=>c.total), unit:"JPY"}}, r => yen(r));
+    const totalTWD = dispatch(trace, {tool:"convert_currency", args:{amount:totalJPY, from:"JPY", to:"TWD"}}, r => twd(r));
+
+    const checks = [], changes = [];
+    const over = totalTWD - input.budget;
+    checks.push(over > 0 ? {ok:false, t:`超出預算 ${twd(over)}（${twd(totalTWD)} / ${twd(input.budget)}）`} : {ok:true, t:`未超支（${twd(totalTWD)} / ${twd(input.budget)}）`});
+    const late = sch.map((s,i) => s.endTime > input.pace ? i : -1).filter(i => i>=0);
+    checks.push(late.length ? {ok:false, t:`行程太趕：${late.map(i=>`Day ${i+1} 到 ${fmt(sch[i].endTime)}`).join("、")}（上限 ${fmt(input.pace)}）`} : {ok:true, t:`每日皆在 ${fmt(input.pace)} 前結束`});
+    const hard = sch.flatMap((s,i) => s.issues.filter(x => x.type!=="irregular").map(x => ({...x, day:i})));
+    checks.push(hard.length ? {ok:false, t:`營業時間衝突 ${hard.length} 處：${hard.map(x=>x.msg).join("；")}`} : {ok:true, t:"無公休或營業時間衝突"});
+
+    const pass = checks.every(c => c.ok);
+    if (pass || round > 8) {
+      trace.push({kind: pass ? "done" : "reflect", title: pass ? `Reflection 第 ${round} 輪：檢查通過，輸出行程` : `Reflection 第 ${round} 輪：已達修改上限，輸出目前最佳行程`, checks});
+      final = {sch, costs, totalJPY, totalTWD};
+      break;
+    }
+
+    // 修正策略（每天每輪處理一類問題）：公休 → 太趕/營業時間 → 最後才處理超支
+    days.forEach((d,i) => {
+      const wd = sch[i].weekday, mine = hard.filter(x => x.day===i);
+      const closed = mine.filter(x => x.type==="closed");
+      if (closed.length) {
+        closed.forEach(x => {
+          d.spots = d.spots.filter(s => s !== x.spot);
+          changes.push({kind:"remove", day:i, text:`Day ${i+1} 移除「${x.spot.name}」— ${x.msg}`});
+        });
+        if (!late.includes(i)) {
+          const alt = pools[i].findIndex(s => !s.closed.includes(wd) && s.ticket === 0);
+          if (alt >= 0) {
+            const [s] = pools[i].splice(alt,1);
+            d.spots.push(s); d.spots.sort((a,b) => a.close-b.close);
+            changes.push({kind:"add", day:i, text:`Day ${i+1} 改排同區的免費景點「${s.name}」（${wd}有開）`});
+          }
+        }
+      } else if ((late.includes(i) || mine.length) && d.spots.length > 1) {
+        const victim = [...d.spots].sort((a,b) => a.score-b.score || b.stay-a.stay)[0];
+        d.spots = d.spots.filter(s => s !== victim);
+        const why = late.includes(i) ? `行程到 ${fmt(sch[i].endTime)}，超過 ${fmt(input.pace)}` : mine[0].msg;
+        changes.push({kind:"remove", day:i, text:`Day ${i+1} 移除偏好分數最低的「${victim.name}」（停留 ${victim.stay} 分）— ${why}`});
+      }
+    });
+    if (over > 0 && !changes.length) {
+      const paid = days.flatMap((d,i) => d.spots.filter(s => s.ticket>0).map(s => ({s,i})));
+      if (paid.length) {
+        const {s,i} = paid.sort((a,b) => b.s.ticket/b.s.score - a.s.ticket/a.s.score)[0];
+        days[i].spots = days[i].spots.filter(x => x !== s);
+        changes.push({kind:"remove", day:i, text:`Day ${i+1} 移除「${s.name}」（門票 ${yen(s.ticket)} ≈ ${twd(s.ticket*RATES.JPY)}）— 超支 ${twd(over)}，優先刪除性價比最低的付費景點`});
+        const free = pools[i].findIndex(x => x.ticket === 0 && !x.closed.includes(WEEK[dates[i].getDay()]));
+        if (free >= 0) {
+          const [f] = pools[i].splice(free,1);
+          days[i].spots.push(f); days[i].spots.sort((a,b) => a.close-b.close);
+          changes.push({kind:"add", day:i, text:`Day ${i+1} 補上免費景點「${f.name}」`});
+        }
+      } else {
+        changes.push({kind:"note", day:-1, text:`已無付費景點可刪，仍超支 ${twd(over)}：基本餐飲與交通費即需 ${twd(totalTWD)}，建議提高預算`});
+        trace.push({kind:"reflect", title:`Reflection 第 ${round} 輪：發現問題`, checks, changes});
+        revisions.push({round, checks, changes});
+        final = {sch: days.map((d,i) => schedule(d, dates[i])), costs, totalJPY, totalTWD, unresolved:true};
+        break;
+      }
+    }
+    trace.push({kind:"reflect", title:`Reflection 第 ${round} 輪：發現問題並修改`, checks, changes});
+    revisions.push({round, checks, changes});
+  }
+  return {input, days, dates, trace, revisions, rounds:round, ...final};
+}
+function fmt2(d){ return `${d.getMonth()+1}/${d.getDate()} ${WEEK[d.getDay()]}`; }
+
+// ===== 畫面 =====
+function render(r) {
+  const nChanges = r.revisions.reduce((a,x) => a+x.changes.length, 0);
+  $("stats").hidden = false;
+  $("sCost").innerHTML = `${twd(r.totalTWD)} <small>${r.totalTWD<=r.input.budget?"✓":"超支"}</small>`;
+  $("sBudget").textContent = twd(r.input.budget);
+  $("sRounds").textContent = r.rounds;
+  $("sChanges").textContent = nChanges;
+
+  $("itin").innerHTML = r.days.map((d,i) => {
+    const s = r.sch[i];
+    const warn = s.issues.filter(x => x.type==="irregular").map(x => `<div class="hint warn">⚠ ${esc(x.msg)}</div>`).join("");
+    return `<div class="day"><h3>Day ${i+1}：${esc(d.cluster)}<span>${fmt2(r.dates[i])}｜主題：${esc(d.theme)}｜${fmt(DAY_START)}–${fmt(s.endTime)}</span></h3>
+    <div class="tablewrap"><table><tr><th>時間</th><th>景點</th><th>區域</th><th>類型</th><th class="num">門票</th><th>交通</th></tr>
+    ${s.rows.map(x => x.lunch ? `<tr class="break"><td>${fmt(x.start)}–${fmt(x.end)}</td><td colspan="5">午餐</td></tr>`
+      : `<tr><td>${fmt(x.start)}–${fmt(x.end)}</td><td>${esc(x.spot.name)}</td><td>${esc(x.spot.area)}</td><td><span class="tag">${esc(x.spot.type)}</span></td><td class="num">${x.spot.ticket?yen(x.spot.ticket):"免費"}</td><td>${x.travel} 分${x.wait>0?`（等開門 ${x.wait} 分）`:""}</td></tr>`).join("")}
+    </table></div>${warn}</div>`;
+  }).join("");
+
+  const rowsB = r.costs.map((c,i) => `<tr><td>Day ${i+1}</td><td class="num">${c.tickets.toLocaleString()}</td><td class="num">${c.food.toLocaleString()}</td><td class="num">${c.transit.toLocaleString()}</td><td class="num">${c.total.toLocaleString()}</td><td class="num">${twd(c.total*RATES.JPY)}</td></tr>`).join("");
+  const sum = k => r.costs.reduce((a,c) => a+c[k], 0);
+  $("budgetT").innerHTML = `<div class="tablewrap"><table><tr><th>日期</th><th class="num">門票(円)</th><th class="num">餐飲(円)</th><th class="num">交通(円)</th><th class="num">小計(円)</th><th class="num">小計(TWD)</th></tr>${rowsB}
+    <tr class="total"><td>合計</td><td class="num">${sum("tickets").toLocaleString()}</td><td class="num">${sum("food").toLocaleString()}</td><td class="num">${sum("transit").toLocaleString()}</td><td class="num">${r.totalJPY.toLocaleString()}</td><td class="num">${twd(r.totalTWD)}</td></tr>
+    <tr><td>預算</td><td colspan="4"></td><td class="num">${twd(r.input.budget)}</td></tr>
+    <tr><td>剩餘</td><td colspan="4"></td><td class="num ${r.input.budget-r.totalTWD<0?"bad":"ok"}">${twd(r.input.budget-r.totalTWD)}</td></tr></table></div>
+    <p class="hint">匯率：1 JPY = ${RATES.JPY} TWD（固定）。餐飲每日 ${yen(FOOD_JPY)}、交通每日 ${yen(TRANSIT_JPY)}（地鐵一日券）為估計值。</p>`;
+
+  $("rev").innerHTML = r.revisions.length ? r.revisions.map(v => `<div class="round"><h4>第 ${v.round} 輪反省</h4>
+    <ul class="chk">${v.checks.map(c => `<li class="${c.ok?"ok":"bad"}">${c.ok?"✓":"✗"} ${esc(c.t)}</li>`).join("")}</ul>
+    ${v.changes.map(c => `<div class="change ${c.kind==="add"?"add":c.kind==="note"?"note":""}">${c.kind==="add"?"＋":c.kind==="note"?"！":"－"} ${esc(c.text)}</div>`).join("")}</div>`).join("")
+    : `<div class="empty">初稿即通過所有檢查，無需修改。</div>`;
+}
+
+function renderTrace(items, done) {
+  const el = $("trace"); el.innerHTML = "";
+  let i = 0;
+  (function next() {
+    if (i >= items.length) return done();
+    const x = items[i++];
+    const div = document.createElement("div");
+    div.className = "step "+x.kind;
+    const badge = {plan:"PLAN", tool:"TOOL", reflect:"REFLECT", done:"REFLECT"}[x.kind];
+    let body = "";
+    if (x.kind === "tool") body = `<pre>→ ${esc(JSON.stringify(x.req))}\n← ${esc(x.res)}</pre>`;
+    else {
+      if (x.text) body += `<div>${esc(x.text)}</div>`;
+      if (x.res) body += `<pre>${esc(x.res)}</pre>`;
+      if (x.checks) body += `<ul class="chk">${x.checks.map(c => `<li class="${c.ok?"ok":"bad"}">${c.ok?"✓":"✗"} ${esc(c.t)}</li>`).join("")}</ul>`;
+      if (x.changes) body += x.changes.map(c => `<div class="change ${c.kind==="add"?"add":c.kind==="note"?"note":""}">${esc(c.text)}</div>`).join("");
+    }
+    div.innerHTML = `<div class="h"><span class="badge">${badge}</span>${esc(x.title)}</div>${body}`;
+    el.appendChild(div);
+    setTimeout(next, x.kind==="tool" ? 90 : 260);
+  })();
+}
+
+const $ = id => document.getElementById(id);
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x===b));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id===b.dataset.p));
+});
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = {
+    date: $("date").value || "2027-01-18",
+    days: +$("days").value,
+    budget: +$("budget").value || 0,
+    prefs: [...document.querySelectorAll("#prefs input:checked")].map(x => x.value),
+    pace: +$("pace").value,
+  };
+  const r = runAgent(input);
+  $("run").disabled = true; $("run").textContent = "Agent 思考中…";
+  document.querySelector('.tabs button[data-p="trace"]').click();
+  renderTrace(r.trace, () => { render(r); $("run").disabled = false; $("run").textContent = "開始規劃"; });
+});
+</script>
+</body>
+</html>
